@@ -30,7 +30,7 @@ async function call(body) {
 }
 const isOffline = err => err instanceof TypeError; // fetch() network failure
 function persist() { lsSet(LSK.store, state.store); lsSet(LSK.outbox, outbox); }
-const STORE_VIEWS = ['today', 'day', 'stays', 'budget', 'docs'];
+const STORE_VIEWS = ['today', 'day', 'stays', 'budget', 'docs', 'packing'];
 function rerender() {
   if (STORE_VIEWS.includes(currentView()) && !document.getElementById('dlg').open) render({ keepScroll: true });
   updateSyncStatus();
@@ -48,12 +48,22 @@ function queue(...ops) {
 async function flush() {
   if (flushing || !connected()) return;
   flushing = true; syncNote = '';
+  const sent = { packing: outbox.some(o => o.action === 'setPacking') };
   try {
     while (outbox.length) {
-      await call(outbox[0]);
+      const op = outbox[0];
+      try { await call(op); }
+      catch (err) {
+        if (isOffline(err) || /passcode/i.test(err.message)) throw err;
+        outbox.shift(); persist();
+        if (op.action === 'setPacking') { const ov = packOverrides(); delete ov[op.key]; savePackOverrides(ov); }
+        syncNote = `Couldn't save one change: ${err.message}`;
+        continue;
+      }
       outbox.shift(); persist();
     }
     await pull();
+    if (sent.packing) refresh();
   } catch (err) {
     syncNote = isOffline(err) ? 'No signal. Changes will sync later.' : err.message;
   } finally {
@@ -383,6 +393,18 @@ function viewDocs() {
       : '<p class="empty">No documents yet.</p>'}`;
 }
 
+/* ---------- packing status ---------- */
+function setPackStatus(ref, status) {
+  const [pi, ii] = ref.split(':').map(Number);
+  const p = state.data.packing[pi], it = p?.items[ii];
+  if (!it || it.status === status) return;
+  if (!requireSetup()) { render({ keepScroll: true }); return; }
+  const key = packKey(p.gid, it);
+  const ov = packOverrides(); ov[key] = status; savePackOverrides(ov);
+  it.status = status; it.pending = true;
+  queue({ action: 'setPacking', gid: p.gid, item: it.item, nth: it.nth, status, key });
+}
+
 /* ---------- setup / connect ---------- */
 function setupBanner(what) {
   if (connected()) return '';
@@ -423,6 +445,11 @@ function initOps() {
     else if (act === 'upload') openUpload();
     else if (act === 'del-doc') { const d = state.store.documents.find(r => r.ID === b.dataset.id); if (d && confirm(`Delete "${d.Name}"? The file moves to your Drive trash.`)) queue({ action: 'delete', tab: 'Documents', id: d.ID }); }
     else if (act === 'connect') openConnect();
+  });
+  $app.addEventListener('change', e => {
+    const t = e.target;
+    if (t.dataset.pack) setPackStatus(t.dataset.pack, t.checked ? 'Packed' : 'Unpacked');
+    else if (t.dataset.packStatus) setPackStatus(t.dataset.packStatus, t.value);
   });
   window.addEventListener('online', flush);
   // tuck the + button away while scrolling down so it doesn't cover cards

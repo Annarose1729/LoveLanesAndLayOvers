@@ -206,12 +206,32 @@ function build(raw) {
     .map(r => ({ name: col(r, 'Item'), dates: parseDays(col(r, 'Basis').split('·')[0], year) }))
     .filter(l => l.dates.length);
 
-  const packing = PACKING.map(p => ({
-    ...p,
-    items: toObjects(raw[p.gid]).map(r => ({ item: col(r, 'Item'), qty: col(r, 'Qty'), notes: col(r, 'Notes'), status: col(r, 'Status') || 'Not set' })).filter(x => x.item),
-  }));
+  const packing = PACKING.map(p => {
+    const seen = {};
+    const items = toObjects(raw[p.gid])
+      .map(r => ({ item: col(r, 'Item'), qty: col(r, 'Qty'), notes: col(r, 'Notes'), status: col(r, 'Status') || 'Not set' }))
+      .filter(x => x.item)
+      .map(x => ({ ...x, nth: (seen[x.item] = (seen[x.item] ?? -1) + 1) }));
+    return { ...p, items };
+  });
+  applyPackOverrides(packing);
 
   return { days, stays, cafes, budget, legs, packing, year };
+}
+
+/* Status changes made in the app wait here until the sheet shows them */
+const PACK_OV = 'wt:packov';
+const packKey = (gid, it) => `${gid}|${it.item}|${it.nth}`;
+function packOverrides() { try { return JSON.parse(localStorage.getItem(PACK_OV) || '{}'); } catch { return {}; } }
+function savePackOverrides(o) { try { localStorage.setItem(PACK_OV, JSON.stringify(o)); } catch { /* ignore */ } }
+function applyPackOverrides(packing) {
+  const ov = packOverrides(); let changed = false;
+  for (const p of packing) for (const it of p.items) {
+    const k = packKey(p.gid, it);
+    if (!(k in ov)) continue;
+    if (it.status === ov[k]) { delete ov[k]; changed = true; } else { it.status = ov[k]; it.pending = true; }
+  }
+  if (changed) savePackOverrides(ov);
 }
 
 /* Route for a day: previous night → places named in the plan → tonight */
@@ -453,11 +473,12 @@ function viewBudget() {
       <tbody>${risk.map(r => `<tr><td>${esc(col(r, 'Item'))}</td><td>${esc(col(r, 'Basis'))}</td><td class="num">${inr(num(col(r, 'Amount')))}</td><td class="muted">${esc(col(r, 'Share'))}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
 
+const PACK_STATUSES = ['Unpacked', 'Packed', 'To Buy', 'Ordered'];
 function viewPacking() {
   const all = state.data.packing.flatMap(p => p.items);
   const packed = all.filter(i => /^packed$/i.test(i.status)).length;
   return `<h1>Packing</h1>
-    <p class="muted">${packed} of ${all.length} items packed. Statuses come from the sheet; update them there.</p>
+    <p class="muted">${packed} of ${all.length} items packed. Tick an item when it's in the bag, or pick a status. Changes save to the sheet.</p>
     <div class="progress"><div style="width:${all.length ? (packed / all.length * 100).toFixed(1) : 0}%"></div></div>
     <div id="results">${packResults()}</div>`;
 }
@@ -466,14 +487,21 @@ function packResults() {
   const all = state.data.packing.flatMap(p => p.items);
   const statuses = [...new Set(all.map(i => i.status))];
   return `<div class="chips filter-bar" data-filter="pack">${['all', ...statuses].map(s => `<button class="chip" data-val="${esc(s)}" aria-pressed="${f === s}">${s === 'all' ? 'All' : esc(s)} ${s === 'all' ? '' : `(${all.filter(i => i.status === s).length})`}</button>`).join('')}</div>
-    <div class="grid pack-grid">${state.data.packing.map(p => {
+    <div class="grid pack-grid">${state.data.packing.map((p, pi) => {
       const items = p.items.filter(i => f === 'all' || i.status === f);
       if (!items.length) return '';
       const done = p.items.filter(i => /^packed$/i.test(i.status)).length;
       return `<section class="card"><div class="place-top"><h3>${esc(p.name)}</h3><span class="muted small">${done}/${p.items.length}</span></div>
         <div class="progress"><div style="width:${p.items.length ? (done / p.items.length * 100).toFixed(1) : 0}%"></div></div>
-        <ul class="pack-list">${items.map(i => `<li><span>${esc(i.item)}${i.qty ? ` <span class="qty">× ${esc(i.qty)}</span>` : ''}${i.notes ? `<span class="item-note">${esc(i.notes)}</span>` : ''}</span>
-          <span class="pill status-${esc(i.status.replace(/\s+/g, '-'))}">${esc(i.status)}</span></li>`).join('')}</ul></section>`;
+        <ul class="pack-list">${items.map(i => {
+          const ii = p.items.indexOf(i), done = /^packed$/i.test(i.status);
+          const opts = [...new Set([...PACK_STATUSES, i.status])];
+          return `<li class="pack-item ${done ? 'done' : ''}">
+            <label class="tick" title="Packed"><input type="checkbox" data-pack="${pi}:${ii}" ${done ? 'checked' : ''} aria-label="Packed: ${esc(i.item)}"><span class="box"></span></label>
+            <span class="pack-text">${esc(i.item)}${i.qty ? ` <span class="qty">× ${esc(i.qty)}</span>` : ''}${i.notes ? `<span class="item-note">${esc(i.notes)}</span>` : ''}${i.pending ? '<span class="item-note">waiting to sync</span>' : ''}</span>
+            <select class="status-sel status-${esc(i.status.replace(/\s+/g, '-'))}" data-pack-status="${pi}:${ii}" aria-label="Status of ${esc(i.item)}">${opts.map(o => `<option ${o === i.status ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select>
+          </li>`;
+        }).join('')}</ul></section>`;
     }).join('')}</div>`;
 }
 

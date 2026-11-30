@@ -18,6 +18,7 @@ const TABS = {
 };
 // The app's name for each list → the sheet tab it lives in
 const TAB_FOR = { Expenses: 'Expenses', Bookings: 'Bookings', Documents: 'Uploads' };
+const PACKING_STATUSES = ['Packed', 'Unpacked', 'To Buy', 'Ordered'];
 const FOLDER_NAME = 'LoveLanesAndLayOvers: trip documents';
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -64,6 +65,7 @@ function route(req, props) {
   if (req.action === 'list') {
     return { ok: true, data: { expenses: rows(ss, 'Expenses'), bookings: rows(ss, 'Bookings'), documents: rows(ss, 'Uploads') } };
   }
+  if (req.action === 'setPacking') return setPacking(ss, req);
   const tab = TAB_FOR[req.tab];
   if (!tab && req.action !== 'upload') throw new Error('Unknown tab');
   const lock = LockService.getScriptLock();
@@ -96,6 +98,33 @@ function route(req, props) {
       return { ok: true };
     }
     throw new Error('Unknown action');
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/* Change one item's Status in a packing tab (any tab with Item + Status columns).
+ * The tab is picked by its id (gid); the row by item name and which occurrence it is. */
+function setPacking(ss, req) {
+  if (PACKING_STATUSES.indexOf(req.status) < 0) throw new Error('Unknown status');
+  const sh = ss.getSheets().filter(x => String(x.getSheetId()) === String(req.gid))[0];
+  if (!sh || TAB_FOR.Documents === sh.getName() || TABS[sh.getName()]) throw new Error('Not a packing tab');
+  const values = sh.getDataRange().getValues();
+  const head = values[0].map(h => String(h).trim());
+  const itemCol = head.indexOf('Item'), statusCol = head.indexOf('Status');
+  if (itemCol < 0 || statusCol < 0) throw new Error('Not a packing tab');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    let seen = 0;
+    for (let r = 1; r < values.length; r++) {
+      if (String(values[r][itemCol]).trim() !== String(req.item).trim()) continue;
+      if (seen++ === (req.nth || 0)) {
+        sh.getRange(r + 1, statusCol + 1).setValue(req.status);
+        return { ok: true };
+      }
+    }
+    throw new Error('Item not found: ' + req.item);
   } finally {
     lock.releaseLock();
   }
