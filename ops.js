@@ -123,7 +123,7 @@ async function addWithFile(tab, record, file, meta) {
 function openForm({ title, body, submit = 'Save', onSubmit }) {
   const dlg = document.getElementById('dlg');
   dlg.innerHTML = `<form class="dlg-form" novalidate>
-    <div class="dlg-head"><h2>${title}</h2><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
+    <div class="dlg-head"><h2>${title}</h2><button type="button" class="icon-btn" data-close aria-label="Close">${ic('x')}</button></div>
     <div class="dlg-body">${body}</div>
     <p class="form-error" role="alert" hidden></p>
     <div class="dlg-foot"><button type="button" class="btn" data-close>Cancel</button><button class="btn primary" type="submit">${submit}</button></div>
@@ -191,6 +191,7 @@ function openExpense(prefill = {}) {
   });
 }
 
+const CAT_ICON = n => /stay/i.test(n) ? 'bed' : /diesel|fuel/i.test(n) ? 'fuel' : /food/i.test(n) ? 'cup' : /contingency|other/i.test(n) ? 'shield' : /toll/i.test(n) ? 'road' : /car/i.test(n) ? 'car' : /work/i.test(n) ? 'work' : /park|tip/i.test(n) ? 'pin' : /entry|guide|taxi/i.test(n) ? 'ticket' : 'rupee';
 function viewMoney() {
   const cats = budgetCats();
   const spentBy = new Map(cats.map(c => [c, 0]));
@@ -198,28 +199,30 @@ function viewMoney() {
   const alloc = cats.reduce((a, c) => a + c.alloc, 0);
   const spent = [...spentBy.values()].reduce((a, b) => a + b, 0);
   const left = alloc - spent;
+  const pct = alloc ? Math.min(100, spent / alloc * 100) : 0;
   const expenses = [...state.store.expenses].sort((a, b) => String(b.Date).localeCompare(String(a.Date)) || String(b['Added at'] || '').localeCompare(String(a['Added at'] || '')));
   const byDate = groupBy(expenses, e => String(e.Date || ''));
-  return `<div class="title-row"><h1>Budget &amp; spending</h1><button class="btn primary" data-act="expense">+ Add expense</button></div>
+  return `<header class="page-head row"><div><h1>Money</h1><p>Spending against the trip budget</p></div><button class="btn primary" data-act="expense">${ic('plus')}Expense</button></header>
     ${setupBanner('expenses')}
-    <div class="stats">
-      <div class="stat"><b>${inr(alloc)}</b><span>budget for two</span></div>
-      <div class="stat"><b>${inr(spent)}</b><span>spent so far</span></div>
-      <div class="stat ${left < 0 ? 'over' : ''}"><b>${inr(Math.abs(left))}</b><span>${left < 0 ? 'over budget' : 'remaining'}</span></div>
-      <div class="stat"><b>${alloc ? Math.round(spent / alloc * 100) : 0}%</b><span>of budget used</span></div>
-    </div>
-    <div class="section-head"><h2>Spent vs allocated</h2><span class="muted small">Contingency also covers anything filed as "Other"</span></div>
-    <div class="card bars">${cats.map(c => {
-      const s = spentBy.get(c), pct = c.alloc ? Math.min(100, s / c.alloc * 100) : (s ? 100 : 0), over = s > c.alloc;
-      return `<div class="bar-row"><div class="label">${esc(catLabel(c.name))}<small>${inr(s)} of ${inr(c.alloc)}</small></div>
-        <div class="bar-track"><div class="bar-fill ${over ? 'over' : ''}" style="width:${pct.toFixed(1)}%"></div></div>
-        <div class="val ${over ? 'over-text' : ''}">${over ? `${inr(s - c.alloc)} over` : `${inr(c.alloc - s)} left`}</div></div>`;
+    <section class="hero-card money ${left < 0 ? 'is-over' : ''}">
+      <span class="ring ring-lg" style="--p:${pct.toFixed(1)}"><b>${Math.round(pct)}%</b></span>
+      <div><small>${left < 0 ? 'Over budget by' : 'Left to spend'}</small><b class="big">${inr(Math.abs(left))}</b>
+        <span class="hc-sub">${inr(spent)} spent of ${inr(alloc)}</span></div>
+    </section>
+    <div class="section-head"><div><h2>By category</h2><p>Contingency also covers anything filed as "Other"</p></div></div>
+    <div class="cat-list">${cats.map(c => {
+      const sp = spentBy.get(c), w = c.alloc ? Math.min(100, sp / c.alloc * 100) : (sp ? 100 : 0), over = sp > c.alloc;
+      return `<div class="cat-row ${over ? 'over' : ''}"><span class="cat-ic" style="--hue:${hue(c.name)}">${ic(CAT_ICON(c.name))}</span>
+        <div class="cat-main"><div class="cat-top"><b>${esc(catLabel(c.name))}</b><span class="${over ? 'warn-text' : 'muted'}">${over ? `${inr(sp - c.alloc)} over` : `${inr(c.alloc - sp)} left`}</span></div>
+          <div class="bar"><i style="width:${w.toFixed(1)}%"></i></div><small class="muted">${inr(sp)} of ${inr(c.alloc)}</small></div></div>`;
     }).join('')}</div>
-    <div class="section-head"><h2>Expenses</h2><span class="muted small">${expenses.length} logged</span></div>
-    ${expenses.length ? [...byDate].map(([date, list]) => `<div class="card exp-day">
-      <div class="place-top"><h3>${date ? fmt(date, { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date'}</h3><span class="muted small">${inr(list.reduce((a, e) => a + num(e.Amount), 0))}</span></div>
-      <ul class="pack-list">${list.map(e => `<li><span>${esc(e.Description)}<span class="item-note">${esc(catLabel(catOf(e, cats)?.name || e.Category))}${e['Paid by'] ? ` · paid by ${esc(e['Paid by'])}` : ''}${e.Receipt && safeUrl(e.Receipt) ? ` · <a href="${esc(e.Receipt)}" target="_blank" rel="noopener">receipt</a>` : ''}${e._pending ? ' · <em>waiting to sync</em>' : ''}</span></span>
-        <span class="exp-amt"><b>${inr(num(e.Amount))}</b><button class="icon-btn" data-act="del-expense" data-id="${esc(e.ID)}" aria-label="Delete expense ${esc(e.Description)}">✕</button></span></li>`).join('')}</ul></div>`).join('') : `<p class="muted">No expenses yet. Tap <b>+ Add expense</b> (or the + button) whenever you pay for something.</p>`}
+    <div class="section-head"><div><h2>Expenses</h2><p>${expenses.length} logged</p></div></div>
+    ${expenses.length ? [...byDate].map(([date, list]) => `<section class="exp-day">
+      <div class="exp-head"><b>${date ? fmt(date, { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date'}</b><span>${inr(list.reduce((a, e) => a + num(e.Amount), 0))}</span></div>
+      ${list.map(e => { const c = catOf(e, cats); return `<div class="exp-row"><span class="cat-ic" style="--hue:${hue(c?.name || e.Category)}">${ic(CAT_ICON(c?.name || e.Category))}</span>
+        <span class="exp-main"><b>${esc(e.Description)}</b><small>${esc(catLabel(c?.name || e.Category))}${e['Paid by'] ? ` · ${esc(e['Paid by'])}` : ''}${e.Receipt && safeUrl(e.Receipt) ? ` · <a href="${esc(e.Receipt)}" target="_blank" rel="noopener">receipt</a>` : ''}${e._pending ? ' · <span class="sync-text">waiting to sync</span>' : ''}</small></span>
+        <b class="exp-amt">${inr(num(e.Amount))}</b><button class="icon-btn" data-act="del-expense" data-id="${esc(e.ID)}" aria-label="Delete expense ${esc(e.Description)}">${ic('x')}</button></div>`; }).join('')}
+    </section>`).join('') : `<div class="empty-card">${ic('rupee')}<p>No expenses yet. Tap <b>+</b> whenever you pay for something.</p></div>`}
     <details class="planned"><summary><h2>Planned budget, line by line</h2></summary>${viewBudget()}</details>`;
 }
 
@@ -293,58 +296,62 @@ function unbook(id) {
 function bookingCard(b) {
   const ds = bookingDates(b);
   const link = safeUrl(b.Link), receipt = safeUrl(b.Receipt);
-  return `<article class="card place booked">
-    <div class="place-top"><h3>${esc(b.Name)}</h3><span class="pill holiday">✓ Booked</span></div>
-    <div class="meta"><span class="pill">${esc(b.Stop)}</span><span class="pill accent">${esc(datesLabel(ds))}</span>${b.Source === 'Custom' ? '<span class="pill">Your find</span>' : ''}${b._pending ? '<span class="pill warn">Waiting to sync</span>' : ''}</div>
-    <dl class="kv">
-      ${num(b.Amount) ? `<dt>Paid</dt><dd>${inr(num(b.Amount))}</dd>` : ''}
+  return `<article class="booked-card">
+    <div class="bk-top"><span class="bk-check">${ic('check')}</span><div><small>Booked${b.Source === 'Custom' ? ' · your find' : ''}${b._pending ? ' · waiting to sync' : ''}</small><h3>${esc(b.Name)}</h3></div></div>
+    <div class="chip-row"><span class="i-chip">${ic('pin')}${esc(b.Stop)}</span><span class="i-chip">${ic('cal')}${esc(datesLabel(ds))}</span>${num(b.Amount) ? `<span class="i-chip">${ic('rupee')}${inr(num(b.Amount)).slice(1)}</span>` : ''}</div>
+    ${b.Confirmation || b.Address || b.Phone || b.Notes ? `<dl class="kv">
       ${b.Confirmation ? `<dt>Confirmation</dt><dd>${esc(b.Confirmation)}</dd>` : ''}
       ${b.Address ? `<dt>Address</dt><dd><a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.Address)}" target="_blank" rel="noopener">${esc(b.Address)}</a></dd>` : ''}
       ${b.Phone ? `<dt>Phone</dt><dd><a href="tel:${esc(String(b.Phone).replace(/[^\d+]/g, ''))}">${esc(b.Phone)}</a></dd>` : ''}
       ${b.Notes ? `<dt>Notes</dt><dd>${esc(b.Notes)}</dd>` : ''}
-    </dl>
-    <div class="link-row">
-      ${receipt ? `<a href="${esc(receipt)}" target="_blank" rel="noopener">Receipt ↗</a>` : ''}
-      ${link ? `<a href="${esc(link)}" target="_blank" rel="noopener">Listing ↗</a>` : ''}
-      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.Name + ', ' + b.Stop)}" target="_blank" rel="noopener">Maps ↗</a>
-      <button class="link-btn danger" data-act="unbook" data-id="${esc(b.ID)}">Remove booking</button>
+    </dl>` : ''}
+    <div class="opt-actions">
+      ${receipt ? `<a class="ghost" href="${esc(receipt)}" target="_blank" rel="noopener">${ic('doc')}Receipt</a>` : ''}
+      ${link ? `<a class="icon-circle" href="${esc(link)}" target="_blank" rel="noopener" title="Listing" aria-label="Listing">${ic('link')}</a>` : ''}
+      <a class="icon-circle" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(b.Name + ', ' + b.Stop)}" target="_blank" rel="noopener" title="Google Maps" aria-label="Google Maps">${ic('pin')}</a>
+      <span class="grow"></span>
+      <button class="link-btn danger" data-act="unbook" data-id="${esc(b.ID)}">Remove</button>
     </div>
   </article>`;
 }
+
 function stayCard(s) {
   const i = state.data.stays.indexOf(s);
   const b = bookingFor(s);
-  const extra = priceTag(s) + (b ? '<span class="pill holiday">✓ Booked</span>' : '');
+  const extra = priceTag(s) + (b ? `<span class="tag tag-green">${ic('check', 'ic-xs')}Booked</span>` : '');
   const act = b
     ? `<button class="ghost danger" data-act="unbook" data-id="${esc(b.ID)}">Unmark</button>`
-    : `<button class="btn small outline" data-act="book" data-stay="${i}">Mark booked</button>`;
+    : `<button class="btn small soft" data-act="book" data-stay="${i}">${ic('check')}Mark booked</button>`;
   return placeCard(s, extra, act);
 }
+
 function stayBlock(d, stays) {
   const booked = bookingsOn(d.iso);
-  if (/home/i.test(d.night)) return '<p class="muted">Home tonight.</p>';
-  return `${booked.length ? `<div class="grid">${booked.map(bookingCard).join('')}</div>` : `<div class="note">Nothing booked for tonight yet.</div>`}
-    ${stays.length ? `<div class="section-head"><h3>${booked.length ? 'Other options' : 'Options from the sheet'}</h3>${stays.length > 1 ? `<span class="muted small swipe-hint">${stays.length} options · swipe</span>` : ''}</div><div class="grid carousel">${stays.filter(s => !booked.some(b => b.Name === s.name)).map(stayCard).join('')}</div>` : ''}
-    <div class="actions"><button class="btn" data-act="custom" data-date="${d.iso}" data-stop="${esc(d.night)}">+ Add a stay that's not on the list</button></div>`;
+  if (/home/i.test(d.night)) return `<div class="empty-card">${ic('bed')}<p>Home tonight.</p></div>`;
+  const others = stays.filter(s => !booked.some(b => b.Name === s.name));
+  return `${booked.length ? `<div class="grid">${booked.map(bookingCard).join('')}</div>` : `<div class="callout soft">${ic('bed')}<span>Nothing booked for tonight yet.</span></div>`}
+    ${others.length ? `${booked.length ? '<h3 class="sub-head">Other options</h3>' : ''}<div class="grid carousel">${others.map(stayCard).join('')}</div>` : ''}
+    <button class="add-tile" data-act="custom" data-date="${d.iso}" data-stop="${esc(d.night)}">${ic('plus')}Add a stay that's not on the list</button>`;
 }
 
 function viewStaysBooked() {
   const nights = nightsList();
   const unbooked = nights.filter(d => !bookingsOn(d.iso).length);
   const bookings = [...state.store.bookings].sort((a, b) => (bookingDates(a)[0] || '').localeCompare(bookingDates(b)[0] || ''));
-  return `<div class="title-row"><h1>Stays</h1><button class="btn primary" data-act="custom">+ Add your own stay</button></div>
+  const pct = nights.length ? (nights.length - unbooked.length) / nights.length * 100 : 0;
+  return `<header class="page-head row"><div><h1>Stays</h1><p>Where you'll sleep, night by night</p></div><button class="btn primary" data-act="custom">${ic('plus')}Add stay</button></header>
     ${setupBanner('bookings')}
-    <div class="stats">
-      <div class="stat"><b>${nights.length - unbooked.length} / ${nights.length}</b><span>nights booked</span></div>
-      <div class="stat"><b>${inr(bookings.reduce((a, b) => a + num(b.Amount), 0))}</b><span>paid for stays</span></div>
-    </div>
-    <div class="progress"><div style="width:${nights.length ? ((nights.length - unbooked.length) / nights.length * 100).toFixed(1) : 0}%"></div></div>
-    ${unbooked.length ? `<details class="todo" ${unbooked.length <= 8 ? 'open' : ''}><summary><h2>Still to book</h2><span class="pill warn">${unbooked.length} nights</span></summary><div class="chips">${unbooked.map(d => `<a class="chip" href="#day/${d.iso}">${fmt(d.iso)} · ${esc(d.night)}</a>`).join('')}</div></details>` : ''}
-    ${bookings.length ? `<div class="section-head"><h2>Your bookings</h2></div><div class="grid">${bookings.map(bookingCard).join('')}</div>` : ''}
-    <div class="section-head"><h2>Options from the sheet</h2>${searchBox('stays', 'Search stays, e.g. Airbnb, Jibhi')}</div>
-    <p class="muted small" style="margin-top:-4px">Amber prices are above ₹2,500 or flagged over cap.</p>
+    <section class="hero-card">
+      <span class="ring ring-lg" style="--p:${pct.toFixed(1)}"><b>${nights.length - unbooked.length}</b></span>
+      <div><b class="big">${nights.length - unbooked.length} of ${nights.length}</b><span>nights booked</span><span class="hc-sub">${inr(bookings.reduce((a, b) => a + num(b.Amount), 0))} paid so far</span></div>
+    </section>
+    ${unbooked.length ? `<details class="todo" ${unbooked.length <= 8 ? 'open' : ''}><summary><h2>Still to book</h2><span class="tag tag-warn">${unbooked.length} nights</span></summary><div class="chips">${unbooked.map(d => `<a class="chip" href="#day/${d.iso}">${fmt(d.iso)} · ${esc(d.night)}</a>`).join('')}</div></details>` : ''}
+    ${bookings.length ? `<div class="section-head"><div><h2>Your bookings</h2></div></div><div class="grid">${bookings.map(bookingCard).join('')}</div>` : ''}
+    <div class="section-head"><div><h2>Options from the sheet</h2><p>Amber prices are above ₹2,500 or flagged over cap</p></div></div>
+    <div class="search-wrap">${searchBox('stays', 'Search stays, e.g. Airbnb, Jibhi')}</div>
     <div id="results">${staysResults()}</div>`;
 }
+
 function staysResults() {
   const q = state.filters.staysQ || '';
   const list = state.data.stays.filter(s => matchQ(q, s.name, s.stop, s.type, s.notes, s.label));
@@ -352,9 +359,9 @@ function staysResults() {
   return `${jumpBar(groups.map(([, items]) => items[0].stop))}
     ${groups.map(([, items], i) => {
       const booked = items[0].dates.length && items[0].dates.every(x => bookingsOn(x).length);
-      return `<div class="leg-title" id="g-${i}"><h2>${esc(items[0].stop)}</h2><span class="muted">${esc(dayLabel(items[0].label))}</span>${booked ? '<span class="pill holiday">✓ Booked</span>' : ''}
-        <button class="link-btn" data-act="custom" data-date="${items[0].dates[0] || ''}" data-stop="${esc(items[0].stop)}">+ add a different place</button></div>
-      <div class="grid">${items.map(stayCard).join('')}</div>`;
+      return `<section class="stop-group">${stopBanner(i, items[0].stop, items[0].label,
+        `${booked ? `<span class="tag tag-glass">${ic('check', 'ic-xs')}Booked</span>` : ''}<button class="glass-btn" data-act="custom" data-date="${items[0].dates[0] || ''}" data-stop="${esc(items[0].stop)}" title="Add a different place" aria-label="Add a different place in ${esc(items[0].stop)}">${ic('plus')}</button>`)}
+      <div class="grid carousel">${items.map(stayCard).join('')}</div></section>`;
     }).join('') || '<p class="empty">Nothing matches.</p>'}`;
 }
 
@@ -381,18 +388,20 @@ function openUpload(prefill = {}) {
     },
   });
 }
+const DOC_ICON = c => /stay/i.test(c) ? 'bed' : /id/i.test(c) ? 'id' : /car/i.test(c) ? 'car' : /ticket|pass/i.test(c) ? 'ticket' : 'doc';
 function viewDocs() {
   const docs = state.store.documents;
   const groups = groupBy([...docs].sort((a, b) => String(a.Date || '9').localeCompare(String(b.Date || '9'))), d => d.Category || 'Other');
   const order = [...DOC_CATS, ...[...groups.keys()].filter(k => !DOC_CATS.includes(k))];
-  return `<div class="title-row"><h1>Documents</h1><button class="btn primary" data-act="upload">+ Upload</button></div>
+  return `<header class="page-head row"><div><h1>Documents</h1><p>Receipts, IDs, car papers and tickets</p></div><button class="btn primary" data-act="upload">${ic('plus')}Upload</button></header>
     ${setupBanner('documents')}
-    <p class="muted">Stay receipts, IDs, car papers and tickets. Files are kept in your private Google Drive folder, so links open only when you're signed in to that Google account (or if you shared the folder).</p>
-    ${docs.length ? order.filter(k => groups.has(k)).map(k => `<div class="section-head"><h2>${esc(k)}</h2><span class="muted small">${groups.get(k).length}</span></div>
-      <div class="card"><ul class="pack-list">${groups.get(k).map(d => `<li><span>${safeUrl(d.Link) ? `<a href="${esc(d.Link)}" target="_blank" rel="noopener">${esc(d.Name)}</a>` : esc(d.Name)}
-        <span class="item-note">${d.Date ? fmt(String(d.Date).slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' }) : 'Whole trip'}</span></span>
-        <button class="icon-btn" data-act="del-doc" data-id="${esc(d.ID)}" aria-label="Delete ${esc(d.Name)}">✕</button></li>`).join('')}</ul></div>`).join('')
-      : '<p class="empty">No documents yet.</p>'}`;
+    <div class="doc-cats">${DOC_CATS.map(c => `<div class="doc-cat" style="--hue:${hue(c)}"><span class="cat-ic">${ic(DOC_ICON(c))}</span><b>${groups.get(c)?.length || 0}</b><small>${esc(c)}</small></div>`).join('')}</div>
+    ${docs.length ? order.filter(k => groups.has(k)).map(k => `<div class="section-head"><div><h2>${esc(k)}</h2></div></div>
+      <div class="doc-list">${groups.get(k).map(d => `<div class="doc-row"><span class="cat-ic" style="--hue:${hue(k)}">${ic(DOC_ICON(k))}</span>
+        <span class="exp-main">${safeUrl(d.Link) ? `<a href="${esc(d.Link)}" target="_blank" rel="noopener"><b>${esc(d.Name)}</b></a>` : `<b>${esc(d.Name)}</b>`}<small>${d.Date ? fmt(String(d.Date).slice(0, 10), { weekday: 'short', day: 'numeric', month: 'short' }) : 'Whole trip'}</small></span>
+        <button class="icon-btn" data-act="del-doc" data-id="${esc(d.ID)}" aria-label="Delete ${esc(d.Name)}">${ic('x')}</button></div>`).join('')}</div>`).join('')
+      : `<div class="empty-card">${ic('doc')}<p>No documents yet. Upload stay receipts, licences or tickets to keep them in one place.</p></div>`}
+    <p class="fine-print">Files live in your private Google Drive folder. Links open when you're signed in to that Google account, or if you've shared the folder.</p>`;
 }
 
 /* ---------- packing status ---------- */
@@ -410,8 +419,9 @@ function setPackStatus(ref, status) {
 /* ---------- setup / connect ---------- */
 function setupBanner(what) {
   if (connected()) return '';
-  return `<div class="card setup-banner"><b>Saving isn't set up yet.</b> To save ${what} to your trip sheet, connect the app once. <button class="link-btn" data-act="connect">Set up saving</button></div>`;
+  return `<div class="callout soft setup-banner">${ic('alert')}<span><b>Connect once to save ${what}.</b> <button class="link-btn" data-act="connect">Set up saving</button></span></div>`;
 }
+
 function openConnect(msg = '') {
   openForm({
     title: 'Set up saving',

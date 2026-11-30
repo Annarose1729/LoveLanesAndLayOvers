@@ -1,9 +1,9 @@
 {
-  "name": "Winter Road Trip",
+  "name": "Love Lanes & Layovers",
   "short_name": "Winter Trip",
   "start_url": "./#today",
   "display": "standalone",
-  "background_color": "#0f2a44",
-  "theme_color": "#0f2a44",
+  "background_color": "#0e7490",
+  "theme_color": "#e3f7f4",
   "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }
