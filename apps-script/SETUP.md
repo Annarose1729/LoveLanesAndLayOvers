@@ -1,6 +1,6 @@
 # Set up saving (one time, about 5 minutes)
 
-The app reads the trip sheet directly. To **save** expenses, stay bookings and documents, it needs a small Google Apps Script attached to the sheet. The script writes to three new tabs (Expenses, Bookings, Documents) and keeps uploaded files in a private Google Drive folder.
+The app reads the trip sheet directly. To **save** expenses, stay bookings and documents, it needs a small Google Apps Script attached to the sheet. The script writes to three new tabs (Expenses, Bookings, Uploads) and keeps uploaded files in a private Google Drive folder.
 
 Do this signed in to the Google account that owns the trip sheet (your personal account).
 

@@ -3,7 +3,7 @@
  * Apps Script web app in apps-script/Code.gs; files go to a private Drive folder.
  * Changes without a file are queued locally and sent when there's signal. */
 
-const API_URL_DEFAULT = '';
+const API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyuxpUvN3ZM_KFVkIUjUJzVye8Kw1hJPRYnWIqXuIReOyEQWprNm3f8udzAbwCDpgpQaA/exec';
 const LSK = { url: 'wt:api', key: 'wt:key', store: 'wt:store', outbox: 'wt:outbox' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };

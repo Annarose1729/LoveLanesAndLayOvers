@@ -5,15 +5,19 @@
  * then Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
  * Every request must carry the passcode that setup() prints to the log.
  *
- * Writes go to three tabs in this sheet (Expenses, Bookings, Documents).
+ * Writes go to three tabs in this sheet: Expenses, Bookings and Uploads.
+ * (The app calls the uploads list "Documents"; the sheet tab is "Uploads" because
+ * "Documents" is already the packing checklist.)
  * Uploaded files go to a private Drive folder owned by you.
  */
 
 const TABS = {
   Expenses: ['ID', 'Date', 'Category', 'Description', 'Amount', 'Paid by', 'Receipt', 'Added at'],
   Bookings: ['ID', 'Dates', 'Stop', 'Name', 'Source', 'Amount', 'Confirmation', 'Address', 'Phone', 'Link', 'Notes', 'Receipt', 'Expense ID', 'Added at'],
-  Documents: ['ID', 'Name', 'Category', 'Date', 'Link', 'File ID', 'Uploaded at'],
+  Uploads: ['ID', 'Name', 'Category', 'Date', 'Link', 'File ID', 'Uploaded at'],
 };
+// The app's name for each list → the sheet tab it lives in
+const TAB_FOR = { Expenses: 'Expenses', Bookings: 'Bookings', Documents: 'Uploads' };
 const FOLDER_NAME = 'LoveLanesAndLayOvers: trip documents';
 const MAX_FILE_BYTES = 20 * 1024 * 1024;
 
@@ -24,6 +28,8 @@ function setup() {
   Object.keys(TABS).forEach(name => {
     const head = TABS[name];
     let sh = ss.getSheetByName(name) || ss.insertSheet(name);
+    const existing = sh.getLastRow() ? sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0] : [];
+    if (existing.length && existing[0] !== 'ID') throw new Error('A tab called "' + name + '" already exists with other data. Rename it and run setup again.');
     if (sh.getLastRow() === 0) {
       sh.getRange(1, 1, 1, head.length).setValues([head]).setFontWeight('bold');
       sh.setFrozenRows(1);
@@ -56,9 +62,10 @@ function doPost(e) {
 function route(req, props) {
   const ss = SpreadsheetApp.openById(props.getProperty('SHEET_ID'));
   if (req.action === 'list') {
-    return { ok: true, data: { expenses: rows(ss, 'Expenses'), bookings: rows(ss, 'Bookings'), documents: rows(ss, 'Documents') } };
+    return { ok: true, data: { expenses: rows(ss, 'Expenses'), bookings: rows(ss, 'Bookings'), documents: rows(ss, 'Uploads') } };
   }
-  if (!TABS[req.tab] && req.action !== 'upload') throw new Error('Unknown tab');
+  const tab = TAB_FOR[req.tab];
+  if (!tab && req.action !== 'upload') throw new Error('Unknown tab');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -70,18 +77,18 @@ function route(req, props) {
         record.Receipt = document.Link;
       }
       record['Added at'] = new Date().toISOString();
-      if (!findRow(ss, req.tab, record.ID)) append(ss, req.tab, record);
+      if (!findRow(ss, tab, record.ID)) append(ss, tab, record);
       return { ok: true, record: record, document: document };
     }
     if (req.action === 'upload') {
       return { ok: true, document: saveFile(ss, props, req.file, req.fileMeta || {}) };
     }
     if (req.action === 'delete') {
-      const sh = ss.getSheetByName(req.tab);
-      const row = findRow(ss, req.tab, req.id);
+      const sh = ss.getSheetByName(tab);
+      const row = findRow(ss, tab, req.id);
       if (row) {
-        if (req.tab === 'Documents') {
-          const fileId = sh.getRange(row, TABS.Documents.indexOf('File ID') + 1).getValue();
+        if (tab === 'Uploads') {
+          const fileId = sh.getRange(row, TABS.Uploads.indexOf('File ID') + 1).getValue();
           if (fileId) try { DriveApp.getFileById(fileId).setTrashed(true); } catch (e) { /* already gone */ }
         }
         sh.deleteRow(row);
@@ -108,7 +115,7 @@ function saveFile(ss, props, file, meta) {
     'File ID': f.getId(),
     'Uploaded at': new Date().toISOString(),
   };
-  append(ss, 'Documents', doc);
+  append(ss, 'Uploads', doc);
   return doc;
 }
 

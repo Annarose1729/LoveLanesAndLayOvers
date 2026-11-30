@@ -13,7 +13,7 @@ The [trip Google Sheet](https://docs.google.com/spreadsheets/d/15oBoPDDxIkC_KZrh
 
 ## Saving expenses, bookings and documents
 
-Expenses (tracked against the budget in Sheet4), stay bookings (from the list or your own finds) and uploaded documents are saved to the sheet's **Expenses**, **Bookings** and **Documents** tabs by a Google Apps Script in [`apps-script/`](apps-script/). Uploaded files go to a private Google Drive folder. One-time setup: [apps-script/SETUP.md](apps-script/SETUP.md).
+Expenses (tracked against the budget in Sheet4), stay bookings (from the list or your own finds) and uploaded documents are saved to the sheet's **Expenses**, **Bookings** and **Uploads** tabs by a Google Apps Script in [`apps-script/`](apps-script/). Uploaded files go to a private Google Drive folder. One-time setup: [apps-script/SETUP.md](apps-script/SETUP.md).
 
 Changes made without signal are queued on the device and sent when the connection returns (uploads need signal).
 
