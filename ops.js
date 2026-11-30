@@ -30,7 +30,11 @@ async function call(body) {
 }
 const isOffline = err => err instanceof TypeError; // fetch() network failure
 function persist() { lsSet(LSK.store, state.store); lsSet(LSK.outbox, outbox); }
-function rerender() { render({ keepScroll: true }); updateSyncStatus(); }
+const STORE_VIEWS = ['today', 'day', 'stays', 'budget', 'docs'];
+function rerender() {
+  if (STORE_VIEWS.includes(currentView()) && !document.getElementById('dlg').open) render({ keepScroll: true });
+  updateSyncStatus();
+}
 
 function applyLocal(op) {
   const list = state.store[KEY_OF[op.tab]];
@@ -123,6 +127,7 @@ function openForm({ title, body, submit = 'Save', onSubmit }) {
     try { await onSubmit(new FormData(form), form); dlg.close(); }
     catch (ex) { err.textContent = ex.message; err.hidden = false; btn.disabled = false; btn.textContent = submit; }
   });
+  dlg.addEventListener('close', () => { if (STORE_VIEWS.includes(currentView())) render({ keepScroll: true }); }, { once: true });
   dlg.showModal();
   form.querySelector('input:not([type=hidden]):not([readonly]), select, textarea')?.focus();
 }
@@ -299,38 +304,46 @@ function stayCard(s) {
   const b = bookingFor(s);
   const extra = priceTag(s) + (b ? '<span class="pill holiday">✓ Booked</span>' : '');
   const act = b
-    ? `<div class="link-row"><span class="muted small">Booked for ${esc(datesLabel(bookingDates(b)))}</span><button class="link-btn danger" data-act="unbook" data-id="${esc(b.ID)}">Remove</button></div>`
-    : `<button class="btn small" data-act="book" data-stay="${i}">Mark as booked</button>`;
+    ? `<button class="ghost danger" data-act="unbook" data-id="${esc(b.ID)}">Unmark</button>`
+    : `<button class="btn small outline" data-act="book" data-stay="${i}">Mark booked</button>`;
   return placeCard(s, extra, act);
 }
 function stayBlock(d, stays) {
   const booked = bookingsOn(d.iso);
   if (/home/i.test(d.night)) return '<p class="muted">Home tonight.</p>';
   return `${booked.length ? `<div class="grid">${booked.map(bookingCard).join('')}</div>` : `<div class="note">Nothing booked for tonight yet.</div>`}
-    ${stays.length ? `<div class="section-head"><h3>${booked.length ? 'Other options' : 'Options from the sheet'}</h3></div><div class="grid">${stays.filter(s => !booked.some(b => b.Name === s.name)).map(stayCard).join('')}</div>` : ''}
+    ${stays.length ? `<div class="section-head"><h3>${booked.length ? 'Other options' : 'Options from the sheet'}</h3>${stays.length > 1 ? `<span class="muted small swipe-hint">${stays.length} options · swipe</span>` : ''}</div><div class="grid carousel">${stays.filter(s => !booked.some(b => b.Name === s.name)).map(stayCard).join('')}</div>` : ''}
     <div class="actions"><button class="btn" data-act="custom" data-date="${d.iso}" data-stop="${esc(d.night)}">+ Add a stay that's not on the list</button></div>`;
 }
 
 function viewStaysBooked() {
-  const q = state.filters.staysQ || '';
   const nights = nightsList();
   const unbooked = nights.filter(d => !bookingsOn(d.iso).length);
   const bookings = [...state.store.bookings].sort((a, b) => (bookingDates(a)[0] || '').localeCompare(bookingDates(b)[0] || ''));
-  const list = state.data.stays.filter(s => matchQ(q, s.name, s.stop, s.type, s.notes, s.label));
-  const groups = groupBy(list, s => `${s.label}|${s.stop}`);
   return `<div class="title-row"><h1>Stays</h1><button class="btn primary" data-act="custom">+ Add your own stay</button></div>
     ${setupBanner('bookings')}
     <div class="stats">
       <div class="stat"><b>${nights.length - unbooked.length} / ${nights.length}</b><span>nights booked</span></div>
       <div class="stat"><b>${inr(bookings.reduce((a, b) => a + num(b.Amount), 0))}</b><span>paid for stays</span></div>
     </div>
-    ${unbooked.length ? `<div class="section-head"><h2>Still to book</h2></div><div class="chips">${unbooked.map(d => `<a class="chip" href="#day/${d.iso}">${fmt(d.iso)} · ${esc(d.night)}</a>`).join('')}</div>` : ''}
+    <div class="progress"><div style="width:${nights.length ? ((nights.length - unbooked.length) / nights.length * 100).toFixed(1) : 0}%"></div></div>
+    ${unbooked.length ? `<details class="todo" ${unbooked.length <= 8 ? 'open' : ''}><summary><h2>Still to book</h2><span class="pill warn">${unbooked.length} nights</span></summary><div class="chips">${unbooked.map(d => `<a class="chip" href="#day/${d.iso}">${fmt(d.iso)} · ${esc(d.night)}</a>`).join('')}</div></details>` : ''}
     ${bookings.length ? `<div class="section-head"><h2>Your bookings</h2></div><div class="grid">${bookings.map(bookingCard).join('')}</div>` : ''}
     <div class="section-head"><h2>Options from the sheet</h2>${searchBox('stays', 'Search stays, e.g. Airbnb, Jibhi')}</div>
     <p class="muted small" style="margin-top:-4px">Amber prices are above ₹2,500 or flagged over cap.</p>
-    ${[...groups].map(([, items]) => `<div class="leg-title"><h2>${esc(items[0].stop)}</h2><span class="muted">${esc(dayLabel(items[0].label))}</span>
+    <div id="results">${staysResults()}</div>`;
+}
+function staysResults() {
+  const q = state.filters.staysQ || '';
+  const list = state.data.stays.filter(s => matchQ(q, s.name, s.stop, s.type, s.notes, s.label));
+  const groups = [...groupBy(list, s => `${s.label}|${s.stop}`)];
+  return `${jumpBar(groups.map(([, items]) => items[0].stop))}
+    ${groups.map(([, items], i) => {
+      const booked = items[0].dates.length && items[0].dates.every(x => bookingsOn(x).length);
+      return `<div class="leg-title" id="g-${i}"><h2>${esc(items[0].stop)}</h2><span class="muted">${esc(dayLabel(items[0].label))}</span>${booked ? '<span class="pill holiday">✓ Booked</span>' : ''}
         <button class="link-btn" data-act="custom" data-date="${items[0].dates[0] || ''}" data-stop="${esc(items[0].stop)}">+ add a different place</button></div>
-      <div class="grid">${items.map(stayCard).join('')}</div>`).join('') || '<p class="empty">Nothing matches.</p>'}`;
+      <div class="grid">${items.map(stayCard).join('')}</div>`;
+    }).join('') || '<p class="empty">Nothing matches.</p>'}`;
 }
 
 /* ---------- documents ---------- */
@@ -412,6 +425,15 @@ function initOps() {
     else if (act === 'connect') openConnect();
   });
   window.addEventListener('online', flush);
+  // tuck the + button away while scrolling down so it doesn't cover cards
+  let lastY = window.scrollY;
+  const fab = document.getElementById('fab');
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    fab.classList.toggle('tucked', y > lastY + 4 && y > 200);
+    if (y < lastY - 4) fab.classList.remove('tucked');
+    lastY = y;
+  }, { passive: true });
   updateSyncStatus();
   flush();
 }

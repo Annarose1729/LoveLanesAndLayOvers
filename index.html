@@ -10,6 +10,8 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://docs.google.com">
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -36,7 +38,7 @@
   </header>
 
   <main id="app" class="wrap" tabindex="-1">
-    <div class="loading">Loading the trip sheet…</div>
+    <div class="skeleton" aria-label="Loading the trip"><div style="height:150px"></div><div style="height:64px"></div><div style="height:220px"></div></div>
   </main>
 
   <footer class="foot wrap">

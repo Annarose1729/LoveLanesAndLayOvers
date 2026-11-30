@@ -240,13 +240,15 @@ const cafesFor = iso => state.data.cafes.filter(c => c.dates.includes(iso));
 const legFor = iso => state.data.legs.find(l => l.dates.includes(iso));
 
 function placeCard(p, extra = '', actions = '') {
+  const maps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + ', ' + p.stop)}`;
   return `<article class="card place">
     <div class="place-top"><h3>${esc(p.name)}</h3>${p.type ? `<span class="pill">${esc(p.type)}</span>` : ''}</div>
-    <div class="meta">${extra}</div>
+    ${extra ? `<div class="meta">${extra}</div>` : ''}
     ${p.notes ? `<p>${esc(p.notes)}</p>` : ''}
-    ${actions}
-    ${p.link ? `<a class="more" href="${esc(p.link)}" target="_blank" rel="noopener">Details ↗</a>` : ''}
-    <a class="more" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + ', ' + p.stop)}" target="_blank" rel="noopener">Find on Google Maps ↗</a>
+    <div class="card-actions">${actions}<span class="grow"></span>
+      ${p.link ? `<a class="ghost" href="${esc(p.link)}" target="_blank" rel="noopener">Details ↗</a>` : ''}
+      <a class="ghost" href="${maps}" target="_blank" rel="noopener" aria-label="${esc(p.name)} on Google Maps">Map ↗</a>
+    </div>
   </article>`;
 }
 const priceTag = s => s.price ? `<span class="pill ${/over cap|over|\+/i.test(s.price) || num(s.price.replace(/^[^\d]*/, '')) > 2500 ? 'warn' : 'accent'}">${esc(s.price)}</span>` : '';
@@ -265,7 +267,7 @@ function statsHtml(days) {
   </div>`;
 }
 
-function dayDetail(d, { label } = {}) {
+function dayDetail(d, { label, aside = '' } = {}) {
   const { days } = state.data;
   const prev = days[d.i - 1], next = days[d.i + 1];
   const leg = legFor(d.iso);
@@ -279,12 +281,14 @@ function dayDetail(d, { label } = {}) {
     ['Stay cap', d.cap],
   ].filter(([, v]) => v);
   return `
-  <div class="day-nav">
-    <a class="btn" href="#day/${prev ? prev.iso : ''}" aria-disabled="${!prev}">← ${prev ? fmt(prev.iso) : ''}</a>
-    <span class="muted small">Day ${d.n} of ${days.length}</span>
-    <a class="btn" href="#day/${next ? next.iso : ''}" aria-disabled="${!next}">${next ? fmt(next.iso) : ''} →</a>
+  <div class="day-nav" data-swipe>
+    <a class="btn" href="#day/${prev ? prev.iso : ''}" aria-disabled="${!prev}" data-prev>← <span>${prev ? fmt(prev.iso) : ''}</span></a>
+    <div class="day-dots" aria-hidden="true">${days.map(x => `<i class="${x.iso === d.iso ? 'on' : ''} ${typeClass(x.type)}"></i>`).join('')}</div>
+    <span class="muted small day-count">Day ${d.n} of ${days.length}</span>
+    <a class="btn" href="#day/${next ? next.iso : ''}" aria-disabled="${!next}" data-next><span>${next ? fmt(next.iso) : ''}</span> →</a>
   </div>
-  <section class="card">
+  <div class="day-layout">
+  <section class="card day-card">
     <div class="day-head">
       ${label ? `<span class="pill accent">${esc(label)}</span>` : ''}
       <span class="pill ${typeClass(d.type)}">${esc(d.type)}</span>
@@ -299,11 +303,19 @@ function dayDetail(d, { label } = {}) {
       <a class="btn" href="#itinerary">Full itinerary</a>
     </div>
   </section>
-  <section class="card" id="weather" data-iso="${d.iso}" data-place="${esc(d.night)}" hidden></section>
+  <aside class="day-aside">
+    <section class="card weather-card" id="weather" data-iso="${d.iso}" data-place="${esc(d.night)}" hidden></section>
+    ${next ? `<a class="card mini-day" href="#day/${next.iso}">
+      <span class="muted small">Next · ${fmt(next.iso, { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+      <b>${esc(next.plan)}</b>
+      <span class="muted small">${next.km ? `${esc(next.km)} km · ` : ''}${next.night ? `Night in ${esc(next.night)}` : ''}</span></a>` : ''}
+    ${aside}
+  </aside>
+  </div>
   <div class="section-head"><h2>Where to stay tonight${d.night ? ` · ${esc(d.night)}` : ''}</h2>${d.cap ? `<span class="pill">Cap ${esc(d.cap)}</span>` : ''}</div>
   ${stayBlock(d, stays)}
-  <div class="section-head"><h2>${/work/i.test(d.type) ? 'Work cafés &amp; food' : 'Food stops'}</h2></div>
-  ${cafes.length ? `<div class="grid">${cafes.map(c => placeCard(c, `<span class="pill">${esc(c.stop)}</span>`)).join('')}</div>` : `<p class="muted">No café options in the sheet for this day.</p>`}`;
+  <div class="section-head"><h2>${/work/i.test(d.type) ? 'Work cafés &amp; food' : 'Food stops'}</h2>${cafes.length > 1 ? `<span class="muted small swipe-hint">${cafes.length} options · swipe</span>` : ''}</div>
+  ${cafes.length ? `<div class="grid carousel">${cafes.map(c => placeCard(c, `<span class="pill">${esc(c.stop)}</span>`)).join('')}</div>` : `<p class="muted">No café options in the sheet for this day.</p>`}`;
 }
 
 function viewToday() {
@@ -318,9 +330,7 @@ function viewToday() {
       <p>${esc(START_PLACE)} → Himalayas → home. Here's day 1.</p>
       ${statsHtml(days)}
     </section>
-    <div style="height:16px"></div>
-    ${packingNudge()}
-    ${dayDetail(first, { label: 'Day 1' })}`;
+    ${dayDetail(first, { label: 'Day 1', aside: packingNudge() })}`;
   }
   if (t > last.iso) {
     return `<section class="hero"><div class="eyebrow">Trip complete</div><h1>Welcome home</h1>${statsHtml(days)}</section>
@@ -335,8 +345,11 @@ function packingNudge() {
   const toBuy = items.filter(i => /buy/i.test(i.status)).length;
   const packed = items.filter(i => /^packed$/i.test(i.status)).length;
   if (!items.length) return '';
-  return `<a class="card" href="#packing" style="display:flex;justify-content:space-between;gap:12px;align-items:center;text-decoration:none;color:inherit;margin-bottom:16px">
-    <span><b>Packing:</b> ${packed} of ${items.length} packed${toBuy ? ` · <span style="color:var(--warn)">${toBuy} still to buy</span>` : ''}</span><span class="muted">→</span></a>`;
+  return `<a class="card mini-day" href="#packing">
+    <span class="muted small">Packing</span>
+    <b>${packed} of ${items.length} packed</b>
+    <div class="progress"><div style="width:${(packed / items.length * 100).toFixed(1)}%"></div></div>
+    ${toBuy ? `<span class="small" style="color:var(--warn)">${toBuy} still to buy</span>` : ''}</a>`;
 }
 
 function daysList(days) {
@@ -361,17 +374,22 @@ function daysList(days) {
 
 function viewItinerary() {
   const { days } = state.data;
-  const f = state.filters.itin || 'all';
-  const shown = days.filter(d => f === 'all' || (f === 'work' && /work/i.test(d.type)) || (f === 'holiday' && !/work/i.test(d.type)) || (f === 'drive' && d.kmNum > 0));
   const first = days[0], last = days[days.length - 1];
   return `<h1>The plan</h1>
     <p class="muted">${first ? `${fmt(first.iso, { day: 'numeric', month: 'long' })} – ${fmt(last.iso, { day: 'numeric', month: 'long' })}` : ''} · tap a day for stays, cafés and the route</p>
     ${statsHtml(days)}
-    <div style="height:16px"></div>
-    <div id="map" role="img" aria-label="Map of the route through every overnight stop"></div>
-    <div class="section-head"><div class="chips" data-filter="itin">
-      ${[['all', 'All days'], ['drive', 'Driving days'], ['work', 'Workdays'], ['holiday', 'Holidays']].map(([k, l]) => `<button class="chip" data-val="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}
-    </div></div>
+    <div class="itin-layout">
+      <div class="itin-map"><div id="map" role="img" aria-label="Map of the route through every overnight stop"></div></div>
+      <div class="itin-list" id="results">${itinResults()}</div>
+    </div>`;
+}
+function itinResults() {
+  const { days } = state.data;
+  const f = state.filters.itin || 'all';
+  const shown = days.filter(d => f === 'all' || (f === 'work' && /work/i.test(d.type)) || (f === 'holiday' && !/work/i.test(d.type)) || (f === 'drive' && d.kmNum > 0));
+  return `<div class="chips filter-bar" data-filter="itin">
+      ${[['all', 'All days'], ['drive', 'Driving'], ['work', 'Workdays'], ['holiday', 'Holidays']].map(([k, l]) => `<button class="chip" data-val="${k}" aria-pressed="${f === k}">${l}</button>`).join('')}
+    </div>
     ${shown.length ? daysList(shown) : '<p class="empty">No days match.</p>'}`;
 }
 
@@ -380,30 +398,29 @@ function groupBy(list, key) {
   for (const x of list) { const k = key(x); if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
   return m;
 }
+/* Sticky row of stop names that scrolls to each group */
+function jumpBar(names) {
+  if (names.length < 3) return '';
+  return `<nav class="jump" aria-label="Jump to a stop">${names.map((n, i) => `<button class="jump-btn" data-jump="g-${i}">${esc(n)}</button>`).join('')}</nav>`;
+}
 function searchBox(kind, placeholder) {
   return `<input class="search" type="search" data-search="${kind}" placeholder="${placeholder}" value="${esc(state.filters[kind + 'Q'] || '')}">`;
 }
 const matchQ = (q, ...fields) => !q || fields.join(' ').toLowerCase().includes(q.toLowerCase());
 
-function viewStays() {
-  const q = state.filters.staysQ || '';
-  const list = state.data.stays.filter(s => matchQ(q, s.name, s.stop, s.type, s.notes, s.label));
-  const groups = groupBy(list, s => `${dayLabel(s.label)} · ${s.stop}`);
-  return `<h1>Stays</h1><p class="muted">${state.data.stays.length} options across ${new Set(state.data.stays.map(s => s.stop)).size} stops. Amber prices are above ₹2,500 or flagged over cap.</p>
-    <div class="section-head">${searchBox('stays', 'Search stays, e.g. Airbnb, Jibhi')}</div>
-    ${[...groups].map(([k, items]) => `<div class="leg-title"><h2>${esc(items[0].stop)}</h2><span class="muted">${esc(dayLabel(items[0].label))}</span></div>
-      <div class="grid">${items.map(s => placeCard(s, priceTag(s))).join('')}</div>`).join('') || '<p class="empty">Nothing matches.</p>'}`;
-}
-
 function viewFood() {
+  return `<h1>Eat &amp; work</h1><p class="muted">Cafés, coworking spaces and food stops along the way.</p>
+    <div class="section-head">${searchBox('food', 'Search cafés, e.g. wifi, thali')}</div>
+    <div id="results">${foodResults()}</div>`;
+}
+function foodResults() {
   const q = state.filters.foodQ || '', t = state.filters.foodT || 'all';
   const types = [...new Set(state.data.cafes.map(c => c.type).filter(Boolean))];
   const list = state.data.cafes.filter(c => (t === 'all' || c.type === t) && matchQ(q, c.name, c.stop, c.type, c.notes));
-  const groups = groupBy(list, c => `${c.label}|${c.stop}`);
-  return `<h1>Eat &amp; work</h1><p class="muted">Cafés, coworking spaces and food stops along the way.</p>
-    <div class="section-head">${searchBox('food', 'Search cafés, e.g. wifi, thali')}</div>
-    <div class="chips" data-filter="foodT">${['all', ...types].map(x => `<button class="chip" data-val="${esc(x)}" aria-pressed="${t === x}">${x === 'all' ? 'All' : esc(x)}</button>`).join('')}</div>
-    ${[...groups].map(([, items]) => `<div class="leg-title"><h2>${esc(items[0].stop)}</h2><span class="muted">${esc(dayLabel(items[0].label))}</span></div>
+  const groups = [...groupBy(list, c => `${c.label}|${c.stop}`)];
+  return `<div class="chips filter-bar" data-filter="foodT">${['all', ...types].map(x => `<button class="chip" data-val="${esc(x)}" aria-pressed="${t === x}">${x === 'all' ? 'All' : esc(x)}</button>`).join('')}</div>
+    ${jumpBar(groups.map(([, items]) => items[0].stop))}
+    ${groups.map(([, items], i) => `<div class="leg-title" id="g-${i}"><h2>${esc(items[0].stop)}</h2><span class="muted">${esc(dayLabel(items[0].label))}</span></div>
       <div class="grid">${items.map(c => placeCard(c)).join('')}</div>`).join('') || '<p class="empty">Nothing matches.</p>'}`;
 }
 
@@ -437,15 +454,19 @@ function viewBudget() {
 }
 
 function viewPacking() {
-  const f = state.filters.pack || 'all';
   const all = state.data.packing.flatMap(p => p.items);
-  const statuses = [...new Set(all.map(i => i.status))];
   const packed = all.filter(i => /^packed$/i.test(i.status)).length;
   return `<h1>Packing</h1>
     <p class="muted">${packed} of ${all.length} items packed. Statuses come from the sheet; update them there.</p>
     <div class="progress"><div style="width:${all.length ? (packed / all.length * 100).toFixed(1) : 0}%"></div></div>
-    <div class="section-head"><div class="chips" data-filter="pack">${['all', ...statuses].map(s => `<button class="chip" data-val="${esc(s)}" aria-pressed="${f === s}">${s === 'all' ? 'All' : esc(s)} ${s === 'all' ? '' : `(${all.filter(i => i.status === s).length})`}</button>`).join('')}</div></div>
-    <div class="grid">${state.data.packing.map(p => {
+    <div id="results">${packResults()}</div>`;
+}
+function packResults() {
+  const f = state.filters.pack || 'all';
+  const all = state.data.packing.flatMap(p => p.items);
+  const statuses = [...new Set(all.map(i => i.status))];
+  return `<div class="chips filter-bar" data-filter="pack">${['all', ...statuses].map(s => `<button class="chip" data-val="${esc(s)}" aria-pressed="${f === s}">${s === 'all' ? 'All' : esc(s)} ${s === 'all' ? '' : `(${all.filter(i => i.status === s).length})`}</button>`).join('')}</div>
+    <div class="grid pack-grid">${state.data.packing.map(p => {
       const items = p.items.filter(i => f === 'all' || i.status === f);
       if (!items.length) return '';
       const done = p.items.filter(i => /^packed$/i.test(i.status)).length;
@@ -465,10 +486,15 @@ async function fillWeather() {
   const iso = el.dataset.iso, p = placeOf(el.dataset.place);
   const ahead = daysBetween(todayIso(), iso);
   if (!p || ahead < 0 || ahead > 15) return;
+  const ck = `wt:wx:${p.name}:${iso}`;
   try {
+    let d = JSON.parse(sessionStorage.getItem(ck) || 'null');
+    if (!d) {
     const u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FKolkata&start_date=${iso}&end_date=${iso}`;
     const j = await (await fetch(u)).json();
-    const d = j.daily; if (!d || !d.time?.length) return;
+    d = j.daily; if (!d || !d.time?.length) return;
+    try { sessionStorage.setItem(ck, JSON.stringify(d)); } catch { /* ignore */ }
+    }
     if (!document.body.contains(el)) return;
     el.innerHTML = `<div class="weather"><div class="temp">${Math.round(d.temperature_2m_min[0])}° / ${Math.round(d.temperature_2m_max[0])}°</div>
       <div><b>${esc(wxText(d.weather_code[0]))} in ${esc(p.name)}</b><br><span class="muted small">Forecast for ${fmt(iso, { weekday: 'short', day: 'numeric', month: 'short' })} · ${d.precipitation_probability_max[0] ?? 0}% chance of rain or snow</span></div></div>`;
@@ -491,7 +517,7 @@ async function drawMap() {
   try { await loadLeaflet(); } catch { el.innerHTML = '<p class="empty">Map unavailable offline.</p>'; return; }
   if (!document.body.contains(el)) return;
   const L = window.L, { days } = state.data;
-  const map = L.map(el, { scrollWheelZoom: false });
+  const map = L.map(el, { scrollWheelZoom: false, zoomSnap: 0.5 });
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18, attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
   const path = [placeOf(START_PLACE)];
   days.forEach(d => { (d.route || [placeOf(d.night)].filter(Boolean)).slice(d.route ? 1 : 0).forEach(p => { if (p && path[path.length - 1] !== p) path.push(p); }); });
@@ -506,9 +532,17 @@ async function drawMap() {
       .bindPopup(`<b>${esc(ds[0].night)}</b><br>${ds.map(d => `<a href="#day/${d.iso}">${fmt(d.iso)}</a>`).join(', ')}`);
   });
   map.fitBounds(line.getBounds(), { padding: [20, 20] });
+  // the map's box changes size between phone and desktop layouts
+  new ResizeObserver(() => map.invalidateSize()).observe(el);
 }
 
 /* ---------- router ---------- */
+const PARTIALS = { itinerary: () => itinResults(), food: () => foodResults(), packing: () => packResults(), stays: () => staysResults() };
+const currentView = () => (location.hash.slice(1) || 'today').split('/')[0];
+function updateResults() {
+  const el = document.getElementById('results'), fn = PARTIALS[currentView()];
+  if (el && fn) el.innerHTML = fn(); else render({ keepScroll: true });
+}
 const VIEWS = { today: viewToday, itinerary: viewItinerary, stays: () => viewStaysBooked(), food: viewFood, budget: () => viewMoney(), docs: () => viewDocs(), packing: viewPacking };
 function render({ keepScroll } = {}) {
   if (!state.data) return;
@@ -521,26 +555,51 @@ function render({ keepScroll } = {}) {
   } else html = (VIEWS[view] || viewToday)();
   const y = window.scrollY;
   $app.innerHTML = html;
+  if (!keepScroll) { $app.classList.remove('enter'); void $app.offsetWidth; $app.classList.add('enter'); }
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('active', a.dataset.view === (VIEWS[active] ? active : 'today')));
   if (keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
   fillWeather(); drawMap();
 }
 
 $app.addEventListener('click', e => {
-  const chip = e.target.closest('.chip');
-  if (!chip) return;
+  const jump = e.target.closest('[data-jump]');
+  if (jump) {
+    const target = document.getElementById(jump.dataset.jump);
+    const offset = (document.querySelector('.top')?.getBoundingClientRect().bottom || 0) + (jump.parentElement.offsetHeight || 0) + 8;
+    if (target) {
+      const top = target.getBoundingClientRect().top + window.scrollY - Math.max(offset, 0), from = window.scrollY;
+      window.scrollTo({ top, behavior: 'smooth' });
+      setTimeout(() => { if (window.scrollY === from) window.scrollTo(0, top); }, 350); // browsers that skip smooth scrolling
+    }
+    return;
+  }
+  const chip = e.target.closest('button.chip');
+  if (!chip || !chip.parentElement.dataset.filter) return;
   state.filters[chip.parentElement.dataset.filter] = chip.dataset.val;
-  render({ keepScroll: true });
+  updateResults();
 });
+let searchTimer;
 $app.addEventListener('input', e => {
   const k = e.target.dataset.search;
   if (!k) return;
   state.filters[k + 'Q'] = e.target.value;
-  const pos = e.target.selectionStart;
-  render({ keepScroll: true });
-  const again = $app.querySelector(`[data-search="${k}"]`);
-  if (again) { again.focus(); again.setSelectionRange(pos, pos); }
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(updateResults, 120);
 });
+/* Swipe left/right on a day page to move between days */
+let touch0 = null;
+$app.addEventListener('touchstart', e => {
+  touch0 = !e.target.closest('.carousel, #map, .jump, .chips, input, textarea, select') && document.querySelector('[data-swipe]')
+    ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+$app.addEventListener('touchend', e => {
+  if (!touch0) return;
+  const dx = e.changedTouches[0].clientX - touch0.x, dy = e.changedTouches[0].clientY - touch0.y;
+  touch0 = null;
+  if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.6) return;
+  const link = document.querySelector(dx < 0 ? '[data-next]' : '[data-prev]');
+  if (link && link.getAttribute('aria-disabled') !== 'true') location.hash = link.getAttribute('href');
+}, { passive: true });
 window.addEventListener('hashchange', () => render());
 
 function apply(raw, source) {
