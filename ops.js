@@ -3,11 +3,13 @@
  * Apps Script web app in apps-script/Code.gs; files go to a private Drive folder.
  * Changes without a file are queued locally and sent when there's signal. */
 
-const API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyuxpUvN3ZM_KFVkIUjUJzVye8Kw1hJPRYnWIqXuIReOyEQWprNm3f8udzAbwCDpgpQaA/exec';
+const API_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbyK_V3ebXBmJ_p3bLaLURCKmxKHRri6CNiES1fQg6j14-kqvg28H3Dn2ZfIU0DJ4vN52w/exec';
+// Earlier deployments that ran older code; devices that saved one switch to the default.
+const OLD_API_IDS = ['AKfycbyuxpUvN3ZM_KFVkIUjUJzVye8Kw1hJPRYnWIqXuIReOyEQWprNm3f8udzAbwCDpgpQaA', 'AKfycbwGbrgKXN4Y1463EoZqsy3eDWUhKIx8M5t49_e3m86RMxASXcJq0vGq8pEa-gQa1bgJpg'];
 const LSK = { url: 'wt:api', key: 'wt:key', store: 'wt:store', outbox: 'wt:outbox' };
 const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked */ } };
-const apiUrl = () => lsGet(LSK.url, '') || API_URL_DEFAULT;
+const apiUrl = () => { const u = lsGet(LSK.url, ''); return u && !OLD_API_IDS.some(id => u.includes(id)) ? u : API_URL_DEFAULT; };
 const apiKey = () => lsGet(LSK.key, '');
 const connected = () => !!(apiUrl() && apiKey());
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()).slice(0, 13);
@@ -422,7 +424,7 @@ function openConnect(msg = '') {
       const url = String(fd.get('url')).trim(), key = String(fd.get('key')).trim();
       if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(url)) throw new Error('That doesn\'t look like an Apps Script web app URL.');
       const prev = [apiUrl(), apiKey()];
-      lsSet(LSK.url, url); lsSet(LSK.key, key);
+      lsSet(LSK.url, url === API_URL_DEFAULT ? '' : url); lsSet(LSK.key, key);
       try { await pull(); } catch (e) { lsSet(LSK.url, prev[0]); lsSet(LSK.key, prev[1]); throw new Error(isOffline(e) ? 'Couldn\'t reach the script. Check the URL and your connection.' : e.message); }
       flush();
     },
