@@ -1,0 +1,67 @@
+Section,Category,Item,Basis,Amount (₹),Per person (₹),Share / note
+Summary,Stays (26 nights),,"Per-night estimates; work-week nights capped at ₹2,000",62600,31300,32.00%
+Summary,Diesel,,"~7,550 km; 16 km/l plains, ~12 km/l hills; ~₹97/L",48500,24250,24.80%
+Summary,Food,,"₹1,500 a day for two × 27 days",40500,20250,20.70%
+Summary,Contingency (10%),,"Covers stay price risks (up to ~₹13,000)",17800,8900,9.10%
+Summary,Tolls,,"Rajmargyatra pass ₹3,075 + non-NHAI tolls",6000,3000,3.10%
+Summary,Car prep,,Service before Dec 5; tyres extra,6000,3000,3.10%
+Summary,Workspaces,,Day passes and café minimums,5000,2500,2.60%
+Summary,"Parking, tips, misc",,"City parking, hotel staff, laundry",5000,2500,2.60%
+Summary,"Entry fees, guides, taxis",,"Caves, Hampi, Tosh taxi, Barot guide",4000,2000,2.00%
+Summary,TOTAL,,For two people,195400,97700,100.00%
+,,,,,,
+,,,,,,
+Detail,Stays,Coast & work week 1,"Dec 5–11 · 7 nights (Kozhikode, Gokarna, Belagavi, Pune, Ahmednagar, Jalgaon, Indore)",13200,6600,
+Detail,Stays,Gurugram,Dec 12 · 1 night,2500,1250,
+Detail,Stays,Jibhi,"Dec 13–16 · 4 × ₹1,800 (work cap)",7200,3600,
+Detail,Stays,Tirthan Valley,"Dec 17–18 · 2 × ₹2,000 (work cap)",4000,2000,
+Detail,Stays,Kasol,"Dec 19–20 · 2 × ₹5,000",10000,5000,
+Detail,Stays,Barot,"Dec 21–22 · 2 × ₹2,000",4000,2000,
+Detail,Stays,Chindi,"Dec 23–25 · 3 × ₹3,000",9000,4500,
+Detail,Stays,Descent,"Dec 26–30 · 5 nights (Behror, Indore, Ellora, Vijayapura, Bengaluru)",12700,6350,
+,,,,,,
+,,,,,,
+Detail,Diesel,Coast,Dec 5–6 · 670 km · ~42 L,4060,2030,
+Detail,Diesel,Work week 1,"Dec 7–11 · 1,295 km · ~81 L",7850,3925,
+Detail,Diesel,Weekend north,"Dec 12–13 · 1,415 km · ~93 L",9020,4510,
+Detail,Diesel,Himachal incl. local,Dec 14–25 · 630 km · ~53 L,5090,2545,
+Detail,Diesel,Descent,"Dec 26–31 · 3,540 km · ~224 L",21770,10885,
+Detail,Diesel,Headroom,Price changes,710,355,
+,,,,,,
+,,,,,,
+Detail,Food,Coast & work week 1,Dec 5–11 · 7 days,10500,5250,
+Detail,Food,Weekend north,Dec 12–13 · 2 days,3000,1500,
+Detail,Food,Himachal,Dec 14–25 · 12 days,18000,9000,
+Detail,Food,Descent,Dec 26–31 · 6 days,9000,4500,
+,,,,,,
+,,,,,,
+Detail,Tolls,Rajmargyatra (FASTag Annual Pass),Marked packed in Money tab; likely already paid,3075,1538,
+Detail,Tolls,Other tolls,Roads the pass doesn't cover,2925,1462,
+,,,,,,
+,,,,,,
+Detail,Car prep,Service,Before Dec 5,4500,2250,
+Detail,Car prep,"Fluids, wipers, bulbs",,1500,750,
+,,,,,,
+,,,,,,
+Detail,Workspaces,Goa,Dec 7,800,400,
+Detail,Workspaces,Kolhapur,Dec 8,800,400,
+Detail,Workspaces,Pune,Dec 9,600,300,
+Detail,Workspaces,Aurangabad,Dec 10 · Regus,1000,500,
+Detail,Workspaces,Indore,Dec 11,1000,500,
+Detail,Workspaces,Jibhi & Tirthan,Dec 14–18 · café spend,800,400,
+,,,,,,
+,,,,,,
+Detail,"Entry fees, guides, taxis","Ellora, Ajanta, Hampi",Tickets for two + Ajanta shuttle,500,250,
+Detail,"Entry fees, guides, taxis",Tosh taxi,Barshaini–Tosh,1500,750,
+Detail,"Entry fees, guides, taxis",Barot guide,,1000,500,
+Detail,"Entry fees, guides, taxis",Local taxis & walks,,1000,500,
+Detail,"Parking, tips, misc","Parking, tips, laundry",Whole trip,5000,2500,
+Detail,Contingency,Contingency,10% buffer,17800,8900,
+,,,,,,
+,,,,,,
+Price risk (high end),Stays,Ahmednagar,"Listed ₹3,064–3,400 vs ₹1,800 budgeted",1600,800,Covered by contingency
+Price risk (high end),Stays,Gurugram,"Listed ₹4,000–5,700 vs ₹2,500 budgeted",3200,1600,Covered by contingency
+Price risk (high end),Stays,Tirthan,"Travel Nest ~₹3,000 vs ₹2,000 cap, 2 nights",2000,1000,Covered by contingency
+Price risk (high end),Stays,Kasol,"Cottages up to ₹7,500 vs ₹5,000 budgeted, 2 nights",5000,2500,Covered by contingency
+Price risk (high end),Stays,Room heaters,Possible extra charge at hill stays,1600,800,Covered by contingency
+Price risk (high end),Stays,TOTAL RISK,If every risk hits its high end,13400,6700,"Contingency ₹17,800 leaves ~₹4,400"
