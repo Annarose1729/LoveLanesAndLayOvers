@@ -239,11 +239,12 @@ const staysFor = iso => state.data.stays.filter(s => s.dates.includes(iso));
 const cafesFor = iso => state.data.cafes.filter(c => c.dates.includes(iso));
 const legFor = iso => state.data.legs.find(l => l.dates.includes(iso));
 
-function placeCard(p, extra = '') {
+function placeCard(p, extra = '', actions = '') {
   return `<article class="card place">
     <div class="place-top"><h3>${esc(p.name)}</h3>${p.type ? `<span class="pill">${esc(p.type)}</span>` : ''}</div>
     <div class="meta">${extra}</div>
     ${p.notes ? `<p>${esc(p.notes)}</p>` : ''}
+    ${actions}
     ${p.link ? `<a class="more" href="${esc(p.link)}" target="_blank" rel="noopener">Details ↗</a>` : ''}
     <a class="more" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.name + ', ' + p.stop)}" target="_blank" rel="noopener">Find on Google Maps ↗</a>
   </article>`;
@@ -300,7 +301,7 @@ function dayDetail(d, { label } = {}) {
   </section>
   <section class="card" id="weather" data-iso="${d.iso}" data-place="${esc(d.night)}" hidden></section>
   <div class="section-head"><h2>Where to stay tonight${d.night ? ` · ${esc(d.night)}` : ''}</h2>${d.cap ? `<span class="pill">Cap ${esc(d.cap)}</span>` : ''}</div>
-  ${stays.length ? `<div class="grid">${stays.map(s => placeCard(s, priceTag(s))).join('')}</div>` : `<p class="muted">${/home/i.test(d.night) ? 'Home tonight.' : 'No stay options in the sheet for this night.'}</p>`}
+  ${stayBlock(d, stays)}
   <div class="section-head"><h2>${/work/i.test(d.type) ? 'Work cafés &amp; food' : 'Food stops'}</h2></div>
   ${cafes.length ? `<div class="grid">${cafes.map(c => placeCard(c, `<span class="pill">${esc(c.stop)}</span>`)).join('')}</div>` : `<p class="muted">No café options in the sheet for this day.</p>`}`;
 }
@@ -412,13 +413,12 @@ function viewBudget() {
   const parts = summary.filter(r => r !== total);
   const max = Math.max(...parts.map(r => num(col(r, 'Amount'))), 1);
   const cats = groupBy(detail, r => col(r, 'Category'));
-  return `<h1>Budget</h1>
-    ${total ? `<div class="stats">
+  return `${total ? `<div class="stats">
       <div class="stat"><b>${inr(num(col(total, 'Amount')))}</b><span>total for two</span></div>
       <div class="stat"><b>${inr(num(col(total, 'Per person')))}</b><span>per person</span></div>
       <div class="stat"><b>${inr(num(col(total, 'Amount')) / Math.max(state.data.days.length, 1))}</b><span>per day</span></div>
     </div>` : ''}
-    <div class="section-head"><h2>Where the money goes</h2></div>
+    <div class="section-head"><h2>Where the money is planned to go</h2></div>
     <div class="card bars">${parts.map(r => {
       const a = num(col(r, 'Amount'));
       return `<div class="bar-row"><div class="label">${esc(col(r, 'Category'))}<small>${esc(col(r, 'Basis'))}</small></div>
@@ -509,7 +509,7 @@ async function drawMap() {
 }
 
 /* ---------- router ---------- */
-const VIEWS = { today: viewToday, itinerary: viewItinerary, stays: viewStays, food: viewFood, budget: viewBudget, packing: viewPacking };
+const VIEWS = { today: viewToday, itinerary: viewItinerary, stays: () => viewStaysBooked(), food: viewFood, budget: () => viewMoney(), docs: () => viewDocs(), packing: viewPacking };
 function render({ keepScroll } = {}) {
   if (!state.data) return;
   const [view, arg] = (location.hash.slice(1) || 'today').split('/');
@@ -566,7 +566,7 @@ async function refresh(manual) {
   }
 }
 
-(async function init() {
+document.addEventListener('DOMContentLoaded', async function init() {
   document.getElementById('sheet-link').href = SHEET_URL;
   document.getElementById('refresh').addEventListener('click', () => refresh(true));
   const local = await loadLocal();
@@ -574,4 +574,5 @@ async function refresh(manual) {
   render();
   refresh();
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-})();
+  initOps();
+});
